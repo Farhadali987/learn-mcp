@@ -1,0 +1,77 @@
+{
+  "_note": "Sales policies for two companies, loaded into Neon by `npm run embed` (db/embed-policies.mjs) and used by the offline retrieval eval and the unit tests. Each rule becomes ONE passage (one citeable line). demo-org has the more generous limits; my-org the stricter, lower ones — so the SAME question gets each company's own rule (README, prompt 8). The rule text is deliberately written so its topic words (discount, return, credit, invoice, net, terms...) match the questions in evals/retrieval.json: that is what lets the deterministic test embedder rank the right line first with no network. Keep the rule wording in lockstep with the questions and with the numbers in src/embed.ts.",
+  "companies": [
+    {
+      "orgId": "demo-org",
+      "label": "the established demo company (more generous limits)",
+      "documents": [
+        {
+          "documentId": "discounts",
+          "title": "Discount Policy",
+          "rules": [
+            "Discounts above 10 percent need the sales manager's approval.",
+            "Loyal customers who ordered in the last 12 months may get a discount of up to 30 percent.",
+            "New customers may get a discount of up to 15 percent on their first order only.",
+            "Clearance items may be discounted up to 50 percent, recorded in the clearance channel.",
+            "Discounts never apply to price-controlled or export lines."
+          ]
+        },
+        {
+          "documentId": "returns",
+          "title": "Returns Policy",
+          "rules": [
+            "Items may be returned within 30 days for a full credit.",
+            "Opened items may be returned within 14 days for a store credit only.",
+            "Defective items may be returned or replaced at any time, freight paid by us.",
+            "Custom or clearance items are not returnable."
+          ]
+        },
+        {
+          "documentId": "credit",
+          "title": "Credit Terms",
+          "rules": [
+            "Approved customers may buy on 30-day net terms up to a monthly limit.",
+            "Invoices are due in 14 days unless a customer is on approved terms.",
+            "Late balances accrue a 1.5 percent monthly charge after 15 days."
+          ]
+        }
+      ]
+    },
+    {
+      "orgId": "my-org",
+      "label": "the stricter company (lower discount limit)",
+      "documents": [
+        {
+          "documentId": "discounts",
+          "title": "Discount Policy",
+          "rules": [
+            "Discounts above 5 percent need the sales manager's approval.",
+            "Loyal customers who ordered in the last 12 months may get a discount of up to 20 percent.",
+            "New customers may get a discount of up to 10 percent on their first order only.",
+            "Clearance items may be discounted up to 40 percent, recorded in the clearance channel.",
+            "Discounts never apply to price-controlled or export lines."
+          ]
+        },
+        {
+          "documentId": "returns",
+          "title": "Returns Policy",
+          "rules": [
+            "Items may be returned within 14 days for a full credit.",
+            "Opened items may not be returned.",
+            "Defective items may be returned or replaced within 30 days, freight paid by the buyer.",
+            "Custom or clearance items are not returnable."
+          ]
+        },
+        {
+          "documentId": "credit",
+          "title": "Credit Terms",
+          "rules": [
+            "Approved customers may buy on 14-day net terms up to a monthly limit.",
+            "Invoices are due in 7 days unless a customer is on approved terms.",
+            "Late balances accrue a 2 percent monthly charge after 10 days."
+          ]
+        }
+      ]
+    }
+  ]
+}

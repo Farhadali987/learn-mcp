@@ -1,0 +1,55 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-10",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-15",
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_id": "PASTE-AUTH-DB-ID",
+      "database_name": "learn_mcp_step_10_auth"
+    }
+  ],
+  // Per-company settings cache (tenantKey(ctx, "settings") keys), plus
+  // company-wide state later steps add. Keys ALWAYS start with the company.
+  "kv_namespaces": [
+    { "binding": "COMPANY", "id": "PASTE-KV-ID" }
+  ],
+  // The tenant router (src/neon.ts) picks one of these per request, based on
+  // the tier resolved from the verified token — no tool knows which tier it is.
+  //
+  // HYPERDRIVE: shared branch — the step-06-style pool, with forced
+  // row-level security. Every shared-tier company's queries run through
+  // this pool inside a transaction that sets app.tenant_id (lesson 19.9).
+  // HYPERDRIVE_DEDICATED: a second Hyperdrive config, pointing at ONE
+  // dedicated Neon database for the enterprise tier (TENANCY.md: the large
+  // retailer that requires its own database and its own sign-in). Its
+  // `localConnectionString` is the dev copy of that dedicated database.
+  // Both configs are created with query caching OFF (hyperdrive.json and
+  // hyperdrive-dedicated.json, `cf hyperdrive create` — you run it, it
+  // holds the password).
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "PASTE-SHARED-HYPERDRIVE-ID",
+      "localConnectionString": "postgresql://step10_connector:PASSWORD@YOUR-SHARED-DEV-HOST.on.neon.tech/step10?sslmode=require"
+    },
+    {
+      "binding": "HYPERDRIVE_DEDICATED",
+      "id": "PASTE-DEDICATED-HYPERDRIVE-ID",
+      "localConnectionString": "postgresql://step10_connector:PASSWORD@YOUR-DEDICATED-DEV-HOST.on.neon.tech/step10_dedicated?sslmode=require"
+    }
+  ],
+  // Step 8 carried over: search by meaning. The AI binding runs the bge-m3
+  // embeddings model (@cf/baai/bge-m3, 1,024 dimensions) on Cloudflare
+  // Workers AI. No outside API key reaches the Worker; the account's free
+  // Workers AI allowance covers it. The deterministic test embedder
+  // (src/embed.ts, chosen by EMBEDDER=test in the test config) means
+  // `npm test` needs no AI binding and no network at all.
+  "ai": {
+    "binding": "AI"
+  },
+  "vars": {
+    "EMBEDDER": "ai"
+  }
+}

@@ -1,0 +1,84 @@
+<!doctype html>
+<!--
+  widgets/sales-chart.html — a small SVG bar chart for get_sales_summary.
+
+  The tool returns rows: [{ label, orders, units, revenue }]. The widget
+  renders a horizontal bar chart (no chart library — keeps the bundle
+  small and the sandbox free of external scripts). Each bar is labelled
+  with its value so the chart is readable even without colour (lesson
+  20.x: never encode by colour alone).
+-->
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Sales summary</title>
+<style>
+  :root { --fg:#1a1a1a; --muted:#6b7280; --bar:#4a6cf7; --bar2:#f59e0b; --border:rgba(0,0,0,.12); }
+  :root.dark { --fg:#f2f2f2; --muted:#9aa0a6; --bar:#6b8cff; --bar2:#fbbf24; --border:rgba(255,255,255,.14); }
+  html { color-scheme: light dark; }
+  body { font: 14px/1.4 system-ui, -apple-system, sans-serif; margin:0; padding:12px; color:var(--fg); }
+  .title { font-weight:600; margin:0; }
+  .sub { color:var(--muted); font-size:12px; margin:2px 0 10px; }
+  .row { display:grid; grid-template-columns: 90px 1fr 70px; gap:8px; align-items:center; margin:4px 0; }
+  .lbl { font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .track { height:14px; background:var(--border); border-radius:4px; overflow:hidden; }
+  .fill { height:100%; background:var(--bar); }
+  .val { font-size:12px; text-align:right; font-variant-numeric:tabular-nums; }
+  .legend { margin-top:12px; font-size:11px; color:var(--muted); }
+</style>
+</head>
+<body>
+  <p class="title">Sales summary</p>
+  <p class="sub" id="sub"></p>
+  <div id="chart"></div>
+  <p class="legend">Bar length is revenue. Top bar is the largest group.</p>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+const { App } = globalThis.ExtApps;
+const app = new App({ name: "SalesChart", version: "1.0.0" }, { autoResize: true });
+
+function applyTheme() {
+  app.getHostContext?.().then((ctx) =>
+    document.documentElement.classList.toggle("dark", ctx?.theme === "dark")
+  ).catch(() => {});
+}
+
+app.ontoolresult = ({ content }) => {
+  const chart = document.getElementById("chart");
+  const sub = document.getElementById("sub");
+  chart.textContent = "";
+  try {
+    const json = JSON.parse(content[0].text);
+    const rows = (json.rows ?? json ?? []).filter(r => r.label != null);
+    if (rows.length === 0) { sub.textContent = "No data."; return; }
+    const maxRev = Math.max(...rows.map(r => Number(r.revenue) || 0)) || 1;
+    const groupBy = json.group_by ?? "month";
+    sub.textContent = `Grouped by ${groupBy} · total revenue ${rows.reduce((s, r) => s + (Number(r.revenue) || 0), 0).toFixed(2)}`;
+
+    // A row per group: label, bar (width = revenue / max), value.
+    for (const r of rows.slice(0, 12)) { // cap at 12 bars for a small payload
+      const line = document.createElement("div");
+      line.className = "row";
+      const width = `${Math.max(4, (Number(r.revenue) || 0) / maxRev * 100)}%`;
+      const label = document.createElement("span"); label.className = "lbl";
+      label.textContent = r.label; label.title = String(r.label);
+      const track = document.createElement("div"); track.className = "track";
+      const fill = document.createElement("div"); fill.className = "fill";
+      fill.style.width = width;
+      track.appendChild(fill);
+      const val = document.createElement("span"); val.className = "val";
+      val.textContent = Number(r.revenue || 0).toFixed(0);
+      line.append(label, track, val);
+      chart.appendChild(line);
+    }
+  } catch {
+    sub.textContent = "Could not parse the summary.";
+  }
+};
+
+await app.connect();
+applyTheme();
+</script>
+</body>
+</html>

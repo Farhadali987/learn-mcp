@@ -1,0 +1,32 @@
+{
+  "name": "learn-mcp-step-07",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "vitest run",
+    "deploy": "wrangler deploy",
+    "typecheck": "wrangler types && tsc",
+    "d1:migrate": "wrangler d1 migrations apply AUTH_DB",
+    "db:migrate": "node db/migrate.mjs",
+    "db:migrate-all": "node db/migrate-all.mjs",
+    "db:seed": "node db/seed-demo.mjs",
+    "db:rls-matrix": "node db/rls-data-matrix.mjs"
+  },
+  "dependencies": {
+    "better-auth": "1.7.30",
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "@neondatabase/serverless": "^1.2.2",
+    "pg": "^8.16.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.2026000.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^7.0.0",
+    "wrangler": "^4.0.0",
+    "vitest": "^3.0.0"
+  }
+}

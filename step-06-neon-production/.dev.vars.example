@@ -1,0 +1,23 @@
+# .dev.vars.example — placeholder values for local development
+# Copy to .dev.vars and replace with real values. Never commit .dev.vars.
+
+# A long random string used to sign Better Auth's JWTs (e.g. 64+ chars).
+# Generate one with: node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+BETTER_AUTH_SECRET=change-me-to-a-long-random-secret
+
+# The base URL the Worker is reachable at, e.g. http://127.0.0.1:8787
+# (local) or https://learn-mcp-step-06.<account>.workers.dev (production).
+BETTER_AUTH_URL=http://127.0.0.1:8787
+
+# Hyperdrive local development (docs: "local connection string" must include
+# the password): the DEV branch's connection string, as the connector role
+# created in migration 003. Local `npm run dev` reaches the database through
+# this; production uses the Hyperdrive config (caching disabled) that you
+# create with `cf hyperdrive create` from hyperdrive.json.
+HYPERDRIVE_LOCAL_DEV_CONN_STRING=postgresql://step06_connector:PASSWORD@YOUR-DEV-HOST.on.neon.tech/step06?sslmode=require
+
+# Direct connection string for the LOCAL migration/seed/matrix scripts
+# (db/migrate.mjs, db/seed-demo.mjs, db/rls-data-matrix.mjs). Use your
+# Neon branch's owner/pooled connection. The Worker itself does NOT use this
+# — it connects through the Hyperdrive pool as the connector role.
+NEON_DATABASE_URL=postgresql://USER:PASSWORD@YOUR-DEV-HOST-pooled.on.neon.tech/step06?sslmode=require

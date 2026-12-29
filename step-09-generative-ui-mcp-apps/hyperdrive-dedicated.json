@@ -1,0 +1,6 @@
+{
+  "name": "learn-mcp-step-09-dedicated",
+  "driverName": "pg",
+  "connectionString": "postgresql://step09_connector:PASSWORD@YOUR-DEDICATED-PROD-HOST-pooled.on.neon.tech/step09_dedicated?sslmode=require&channel_binding_enabled=false",
+  "caching": { "disabled": true }
+}

@@ -1,0 +1,8 @@
+# Build output: self-contained widget modules generated from widgets/*.html
+# by `npm run build:widgets` (dev, deploy and typecheck all run it first).
+# They are regenerated on every build, so they stay out of the fork.
+src/widgets/
+
+# Build output: shared skill files embedded into the Worker (Step 10)
+# by `npm run build:skills`, from the versioned skills/ folder.
+src/skills.ts

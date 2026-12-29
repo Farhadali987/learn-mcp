@@ -1,0 +1,164 @@
+<!doctype html>
+<!--
+  widgets/orders-table.html — self-contained orders table widget.
+
+  Data flows in from the host via app.ontoolresult (the JSON text the
+  list_orders tool returned). The widget supports:
+    * a client-side text filter (customer / product / order id)
+    * a "Next page" button that calls the SAME tool again through
+      app.callServerTool (host-checked, not a direct /mcp fetch)
+    * host-theme adaptation: light/dark variables from app.getHostContext()
+
+  The HTML has NO external resource: no <script src> CDN, no images,
+  nothing but the inlined ExtApps bundle and this markup (lesson 20.6).
+  Untrusted text (customer names, product names) is rendered via
+  textContent, never innerHTML — a name containing <img ...> cannot
+  execute (lesson 20.7).
+-->
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Orders</title>
+<style>
+  :root {
+    --fg: #1a1a1a; --muted: #6b7280; --bg: transparent;
+    --border: rgba(0,0,0,0.12); --hover: rgba(0,0,0,0.04);
+    --accent: #4a6cf7;
+  }
+  :root.dark {
+    --fg: #f2f2f2; --muted: #9aa0a6;
+    --border: rgba(255,255,255,0.14); --hover: rgba(255,255,255,0.06);
+  }
+  html { color-scheme: light dark; }
+  body { font: 14px/1.45 system-ui, -apple-system, sans-serif; margin: 0; padding: 12px; color: var(--fg); background: var(--bg); }
+  .title { font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+  input[type="search"] { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--fg); }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:hover td { background: var(--hover); }
+  .actions { margin-top: 12px; display: flex; gap: 8px; }
+  button { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border); background: transparent; color: var(--fg); cursor: pointer; font: inherit; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .empty { color: var(--muted); padding: 12px; }
+</style>
+</head>
+<body>
+  <p class="title">Orders</p>
+  <p class="sub" id="sub"></p>
+  <input type="search" id="q" placeholder="Filter by customer, product, or order id" aria-label="Filter orders" />
+  <table id="tbl">
+    <thead>
+      <tr><th>Order</th><th>Customer</th><th>Date</th><th>Lines</th><th style="text-align:right">Revenue</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p class="empty" id="empty" hidden>No orders match the filter.</p>
+  <div class="actions">
+    <button id="next">Next page</button>
+  </div>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+const { App } = globalThis.ExtApps;
+const app = new App({ name: "OrdersTable", version: "1.0.0" }, { autoResize: true });
+
+let state = { rows: [], count: 0, nextCursor: undefined, filter: "" };
+
+// Host theme, so the widget matches the chat's dark / light mode.
+async function applyTheme() {
+  try {
+    const ctx = await app.getHostContext?.() ?? null;
+    document.documentElement.classList.toggle("dark", ctx?.theme === "dark");
+  } catch { /* theme is decorative; fall back to light */ }
+}
+
+function applyFilter() {
+  const f = state.filter.toLowerCase();
+  const rows = f
+    ? state.rows.filter(r =>
+        String(r.order_id).toLowerCase().includes(f) ||
+        String(r.customer ?? "").toLowerCase().includes(f) ||
+        String(r.lines ?? "").toLowerCase().includes(f))
+    : state.rows;
+  renderRows(rows);
+}
+
+function renderRows(rows) {
+  const tbody = document.getElementById("rows");
+  tbody.textContent = "";
+  document.getElementById("empty").hidden = rows.length > 0;
+  for (const r of rows) {
+    const tr = document.createElement("tr");
+    const tds = [
+      `#${r.order_id}`,
+      r.customer ?? "",
+      r.order_date ?? "",
+      `${r.lines} line${r.lines === 1 ? "" : "s"}`,
+      Number(r.revenue).toFixed(2),
+    ];
+    tds.forEach((v, i) => {
+      const td = document.createElement("td");
+      if (i === tds.length - 1) td.className = "num";
+      td.textContent = v; // textContent, never innerHTML (untrusted names)
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  }
+  document.getElementById("sub").textContent =
+    `${state.rows.length} on this page · ${state.count} total matching`;
+  document.getElementById("next").disabled = !state.nextCursor;
+}
+
+// The host pipes the tool's JSON result here. The list_orders tool
+// returns { count, rows, next_cursor } — we hold onto the cursor and
+// the filter box.
+app.ontoolresult = ({ content }) => {
+  try {
+    const json = JSON.parse(content[0].text);
+    state.rows = json.rows ?? [];
+    state.count = json.count ?? state.rows.length;
+    state.nextCursor = json.next_cursor;
+    applyFilter();
+  } catch {
+    document.getElementById("rows").textContent = "";
+    document.getElementById("empty").hidden = false;
+    document.getElementById("empty").textContent = "Could not parse the tool result.";
+  }
+};
+
+// "Next page": the host calls the tool for us (auth + tenant re-checks
+// happen on the server, as with any call from the chat). We do NOT keep
+// a token inside the widget.
+document.getElementById("next").addEventListener("click", async () => {
+  if (!state.nextCursor) return;
+  document.getElementById("next").disabled = true;
+  try {
+    const res = await app.callServerTool({
+      name: "list_orders",
+      arguments: { cursor: state.nextCursor },
+    });
+    if (res?.content?.[0]?.text) {
+      const json = JSON.parse(res.content[0].text);
+      state.rows = state.rows.concat(json.rows ?? []);
+      state.count = json.count ?? state.count;
+      state.nextCursor = json.next_cursor;
+      applyFilter();
+    }
+  } finally {
+    document.getElementById("next").disabled = !state.nextCursor;
+  }
+});
+
+document.getElementById("q").addEventListener("input", (e) => {
+  state.filter = e.target.value;
+  applyFilter();
+});
+
+await app.connect();
+applyTheme();
+</script>
+</body>
+</html>

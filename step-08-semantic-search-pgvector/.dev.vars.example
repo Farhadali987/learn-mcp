@@ -1,0 +1,55 @@
+# .dev.vars.example — placeholder values for local development
+# Copy to .dev.vars and replace with real values. Never commit .dev.vars.
+
+# A long random string used to sign Better Auth's JWTs (e.g. 64+ chars).
+# Generate one with: node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+BETTER_AUTH_SECRET=change-me-to-a-long-random-secret
+
+# The base URL the Worker is reachable at, e.g. http://127.0.0.1:8787
+# (local) or https://learn-mcp-step-08.<account>.workers.dev (production).
+BETTER_AUTH_URL=http://127.0.0.1:8787
+
+# ── Shared tier (the shared Neon branch, HYPERDRIVE binding) ───────────────
+# Local dev connection string for the shared branch, as the least-privilege
+# connector role created in migration 003 (step08_connector). Local
+# `npm run dev` reaches the shared database through this; production uses the
+# shared Hyperdrive config (caching disabled) that you create from
+# hyperdrive.json with `npx cf hyperdrive create`.
+HYPERDRIVE_LOCAL_DEV_CONN_STRING=postgresql://step08_connector:PASSWORD@YOUR-SHARED-DEV-HOST.on.neon.tech/step08?sslmode=require
+
+# Direct connection string (owner/pooled) for the LOCAL migration/seed/matrix
+# scripts against the SHARED branch: db/migrate.mjs, db/seed-demo.mjs,
+# db/rls-data-matrix.mjs. The Worker itself does NOT use this — it connects
+# through the Hyperdrive pool as the connector role.
+NEON_DATABASE_URL=postgresql://USER:PASSWORD@YOUR-SHARED-DEV-HOST-pooled.on.neon.tech/step08?sslmode=require
+
+# ── Enterprise tier (a dedicated Neon database, HYPERDRIVE_DEDICATED) ─────
+# The dedicated company's own Neon database (TENANCY.md: the large retailer
+# that insists on its own database). Create its Hyperdrive config from
+# hyperdrive-dedicated.json with `npx cf hyperdrive create` (you run it, it
+# holds the password), and paste ONLY the id back into wrangler.jsonc.
+HYPERDRIVE_DEDICATED_LOCAL_DEV_CONN_STRING=postgresql://step08_connector:PASSWORD@YOUR-DEDICATED-DEV-HOST.on.neon.tech/step08_dedicated?sslmode=require
+
+# Direct connection string (owner/pooled) for db/migrate-all.mjs to apply the
+# SAME numbered migrations to the dedicated database. The Worker reaches this
+# database through the dedicated Hyperdrive pool; it holds no connection string.
+NEON_DATABASE_URL_DEDICATED=postgresql://USER:PASSWORD@YOUR-DEDICATED-DEV-HOST-pooled.on.neon.tech/step08_dedicated?sslmode=require
+
+# ── Step 8: embeddings for search by meaning ───────────────────────────────
+# The Worker reaches Workers AI through its AI binding (no key needed). But
+# the standalone embedding script (db/embed-policies.mjs, `npm run embed`)
+# runs in Node on YOUR machine and calls the Workers AI REST API directly, so
+# it needs a Cloudflare account API token. Keep it in a git-ignored file
+# named something cf does NOT read — cf uses CLOUDFLARE_API_TOKEN (from the
+# environment or a .env file) for deploys too, so name this one
+# WORKERS_AI_API_TOKEN and never commit it. It is NOT needed for `npm test`
+# or the CI eval: they use the deterministic test embedder (EMBEDDER=test).
+# Real mode only (npm run embed / eval:retrieval) also needs your account id,
+# which the REST call puts in the URL.
+WORKERS_AI_API_TOKEN=leave-blank-or-set-in-your-own-terminal
+WORKERS_AI_ACCOUNT_ID=your-cloudflare-uuid-account-id
+
+# The embedder the Worker uses. Leave unset (or "ai") in production to use
+# bge-m3. The test config (wrangler's test) sets EMBEDDER=test so `npm test`
+# and the CI retrieval eval need no AI binding and no network.
+# EMBEDDER=ai

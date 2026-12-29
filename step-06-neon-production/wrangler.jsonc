@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-06",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-13",
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_id": "06850c30-3fcd-4542-9693-a2f8ad79efbd",
+      "database_name": "auth_db"
+    }
+  ],
+  // Hyperdrive: pools connections to Neon in front of the production branch,
+  // with query caching OFF (set at config-creation time, not here). The `id`
+  // is the UUID printed by `cf hyperdrive create` — see prompt 3 and
+  // docs/cloudflare-cli-with-your-agent.md. `localConnectionString` is your
+  // dev branch connection string (git-ignored .dev.vars), so `npm run dev`
+  // reaches the database locally without touching the production pool.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "PASTE-HYPERDRIVE-ID",
+      "localConnectionString": "postgresql://step06_connector:PASSWORD@YOUR-DEV-HOST.on.neon.tech/step06?sslmode=require"
+    }
+  ]
+}

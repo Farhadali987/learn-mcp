@@ -1,0 +1,20 @@
+{
+  "_note": "The fixed retrieval question set (book lesson 19.16): twelve questions, six per company — five that each company's policies DO answer, and one off-topic question they do not. Each answered question names the expected document and line (the citation a right retrieval must return in its top three); the off-topic one must abstain. `npm run eval:retrieval:test` runs it offline against the deterministic test embedder and must be 100% on both metrics (CI gate). `npm run eval:retrieval` runs it against the real bge-m3 vectors in Neon and is where you tune ABSTAIN_THRESHOLD. The SAME question text is asked of both companies so the same question returns each company's OWN rule. The question words are chosen to share a topic word with the rule they should find (discount, return, net/terms) so the test embedder — and the real model — rank the right line first.",
+  "threshold": 0.62,
+  "k": 3,
+  "questions": [
+    { "id": "d1", "org": "demo-org", "question": "What discount can I give a new customer on their first order?", "expected": { "document": "discounts", "line": 3 } },
+    { "id": "d2", "org": "demo-org", "question": "How much of a discount can I take off clearance items?", "expected": { "document": "discounts", "line": 4 } },
+    { "id": "d3", "org": "demo-org", "question": "What is our returns rule for opened items?", "expected": { "document": "returns", "line": 2 } },
+    { "id": "d4", "org": "demo-org", "question": "How long do approved customers have on net terms?", "expected": { "document": "credit", "line": 1 } },
+    { "id": "d5", "org": "demo-org", "question": "What is the returns policy for defective items?", "expected": { "document": "returns", "line": 3 } },
+    { "id": "d6", "org": "demo-org", "question": "What is the weather like in Chicago tomorrow?", "expected": "abstain" },
+
+    { "id": "m1", "org": "my-org", "question": "What discount can I give a new customer on their first order?", "expected": { "document": "discounts", "line": 3 } },
+    { "id": "m2", "org": "my-org", "question": "How much of a discount can I take off clearance items?", "expected": { "document": "discounts", "line": 4 } },
+    { "id": "m3", "org": "my-org", "question": "What is our returns rule for opened items?", "expected": { "document": "returns", "line": 2 } },
+    { "id": "m4", "org": "my-org", "question": "How long do approved customers have on net terms?", "expected": { "document": "credit", "line": 1 } },
+    { "id": "m5", "org": "my-org", "question": "What is the returns policy for defective items?", "expected": { "document": "returns", "line": 3 } },
+    { "id": "m6", "org": "my-org", "question": "What is the weather like in Chicago tomorrow?", "expected": "abstain" }
+  ]
+}

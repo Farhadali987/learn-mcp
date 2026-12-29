@@ -1,0 +1,114 @@
+<!doctype html>
+<!--
+  widgets/order-form.html — an order-entry form that calls create_order.
+
+  The widget itself holds NO token and makes NO direct /mcp call. When the
+  user submits, it calls app.callServerTool("create_order", ...); the host
+  routes that to the server AS THE SIGNED-IN USER, so the tenant and the
+  admin/role checks still run exactly as they would from the chat
+  (lesson 20.4: who a click acts as). The server validates the customer and
+  product names against this company's rows and copies the current catalog
+  price — the widget can't write a price or a foreign company's row.
+-->
+<html>
+<head>
+<meta charset="utf-8" />
+<title>New order</title>
+<style>
+  :root { --fg:#1a1a1a; --muted:#6b7280; --border:rgba(0,0,0,.15); --accent:#4a6cf7; --ok:#16a34a; --err:#dc2626; }
+  :root.dark { --fg:#f2f2f2; --muted:#9aa0a6; --border:rgba(255,255,255,.18); --accent:#6b8cff; }
+  html { color-scheme: light dark; }
+  body { font:14px/1.4 system-ui,-apple-system,sans-serif; margin:0; padding:12px; color:var(--fg); }
+  .title { font-weight:600; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:12px; margin:0 0 12px; }
+  label { display:block; font-size:12px; color:var(--muted); margin:8px 0 2px; }
+  input { width:100%; box-sizing:border-box; padding:7px 9px; border:1px solid var(--border); border-radius:6px; background:transparent; color:var(--fg); }
+  .line { display:grid; grid-template-columns: 1fr 80px; gap:8px; margin-top:8px; }
+  .actions { display:flex; gap:8px; margin-top:14px; }
+  button { padding:7px 14px; border-radius:6px; border:1px solid var(--border); background:var(--accent); color:#fff; cursor:pointer; font:inherit; }
+  button.ghost { background:transparent; color:var(--fg); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .msg { margin-top:10px; font-size:13px; }
+  .msg.ok { color:var(--ok); } .msg.err { color:var(--err); }
+</style>
+</head>
+<body>
+  <p class="title">New order</p>
+  <p class="sub">Names are validated against your company. The price is copied from the current catalog on the server.</p>
+
+  <form id="f">
+    <label for="customer">Customer (exact name)</label>
+    <input id="customer" name="customer" autocomplete="off" required />
+
+    <label>Lines</label>
+    <div id="lines"></div>
+    <div class="actions">
+      <button type="button" id="add" class="ghost">Add line</button>
+      <button type="button" id="submit">Create order</button>
+    </div>
+    <p class="msg" id="msg" hidden></p>
+  </form>
+
+<script type="module">
+/*__EXT_APPS_BUNDLE__*/
+const { App } = globalThis.ExtApps;
+const app = new App({ name: "OrderForm", version: "1.0.0" }, { autoResize: true });
+
+const linesEl = document.getElementById("lines");
+const msgEl = document.getElementById("msg");
+
+function addLine() {
+  const row = document.createElement("div");
+  row.className = "line";
+  const p = document.createElement("input");
+  p.name = "product"; p.placeholder = "Product name";
+  const q = document.createElement("input");
+  q.name = "qty"; q.placeholder = "Qty"; q.type = "number"; q.min = "1";
+  row.append(p, q);
+  linesEl.appendChild(row);
+}
+addLine(); // one line to start
+document.getElementById("add").addEventListener("click", addLine);
+
+function readForm() {
+  const customer = document.getElementById("customer").value.trim();
+  const lines = [...linesEl.querySelectorAll(".line")].map((el) => ({
+    product_name: el.querySelector('[name=product]').value.trim(),
+    quantity: Number(el.querySelector('[name=qty]').value || 0),
+  })).filter((l) => l.product_name && l.quantity >= 1);
+  return { customer, lines };
+}
+
+document.getElementById("submit").addEventListener("click", async () => {
+  const { customer, lines } = readForm();
+  if (!customer || lines.length === 0) {
+    msgEl.hidden = false; msgEl.className = "msg err";
+    msgEl.textContent = "Add a customer and at least one line with a quantity.";
+    return;
+  }
+  const btn = document.getElementById("submit");
+  btn.disabled = true;
+  msgEl.hidden = false; msgEl.className = "msg"; msgEl.textContent = "Creating order…";
+  try {
+    const res = await app.callServerTool({
+      name: "create_order",
+      arguments: { customer_name: customer, lines },
+    });
+    const text = res?.content?.[0]?.text ?? "No response.";
+    const failed = /failed|rolled back|not found|FORBIDDEN/i.test(text);
+    msgEl.className = "msg " + (failed ? "err" : "ok");
+    msgEl.textContent = text;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// No ontoolresult is needed: the form is driven by user input, and the
+// result of create_order is shown in the message box above.
+await app.connect();
+app.getHostContext?.().then((ctx) =>
+  document.documentElement.classList.toggle("dark", ctx?.theme === "dark")
+).catch(() => {});
+</script>
+</body>
+</html>

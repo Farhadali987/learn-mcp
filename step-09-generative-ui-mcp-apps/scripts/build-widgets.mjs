@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+// scripts/build-widgets.mjs — `npm run build:widgets`.
+//
+// Turns the widget templates in widgets/ into SELF-CONTAINED modules in
+// src/widgets/ (a git-ignored build folder). Each template has one
+// placeholder — `/*__EXT_APPS_BUNDLE__*/` — which we replace with the
+// `@modelcontextprotocol/ext-apps` browser runtime, rewritten to set
+// `globalThis.ExtApps` (the skill's inline-bundle pattern). Inlining is
+// mandatory: the widget iframe's sandbox blocks CDN `<script src>` fetches,
+// so a widget that loads its runtime from a URL renders blank.
+//
+// WHY .ts, not .html: a Cloudflare Worker has no filesystem at runtime. The
+// Worker (src/index.ts) imports each widget as a plain string module and
+// serves it as a ui:// resource; esbuild bundles the string into the Worker
+// at build time. We emit `src/widgets/<name>.ts` that does
+//   export default "<json-escaped html string>";
+// JSON.stringify escapes every backtick, quote, ${} and newline inside the
+// widget's own script, so embedding is exact.
+//
+// `npm run dev` and `npm run deploy` both run this first (package.json), so
+// the generated modules are always fresh. It fails the build if a template is
+// missing; if the real ext-apps bundle can't be resolved it falls back to a
+// minimal in-file shim (with a warning) so the step still deploys — run
+// `npm install` to get the real runtime.
+
+import { readFileSync, writeFileSync, readdirSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+const here = dirname(fileURLToPath(import.meta.url)); // .../scripts
+const root = join(here, "..");
+const templateDir = join(root, "widgets");
+const outDir = join(root, "src", "widgets");
+const require = createRequire(import.meta.url);
+
+const PLACEHOLDER = "/*__EXT_APPS_BUNDLE__*/";
+
+/**
+ * Load the real ext-apps browser runtime and rewrite its `export { a, b as c };`
+ * tail into `globalThis.ExtApps = { a, c: b, ... };` — the skill's documented
+ * transformation, which is why the widget's `const { App } = globalThis.ExtApps`
+ * works without an import.
+ */
+function loadRealBundle() {
+  const candidates = [
+    "@modelcontextprotocol/ext-apps/app-with-deps",
+    "@modelcontextprotocol/ext-apps/dist/app-with-deps.js",
+    "@modelcontextprotocol/ext-apps/app.js",
+    "@modelcontextprotocol/ext-apps/dist/app.js",
+  ];
+  for (const spec of candidates) {
+    try {
+      const file = require.resolve(spec);
+      let code = readFileSync(file, "utf-8");
+      const m = code.match(/export\s*\{([^}]*)\};?\s*$/);
+      if (m) {
+        const names = m[1]
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .map((s) => {
+            const [local, exported] = s.split(" as ").map((x) => x.trim());
+            return exported && exported !== local ? `${exported}: ${local}` : local;
+          });
+        code = code.slice(0, m.index) + `globalThis.ExtApps = { ${names.join(", ")} };`;
+      }
+      return code;
+    } catch { /* try the next candidate */ }
+  }
+  return null;
+}
+
+/**
+ * Minimal stand-in for the ext-apps runtime, used only when the real package
+ * can't be resolved (e.g. before `npm install`). Implements the handful of
+ * methods this step's widgets call, so the page still renders and tool
+ * callbacks still route back through the server. Prefer the real bundle.
+ */
+function shimBundle() {
+  return (
+    "globalThis.ExtApps = { App: class {" +
+    " constructor(info, caps) { this.info = info; this.caps = caps || {}; }" +
+    " async connect() {}" +
+    " async getHostContext() { return { theme: 'light' }; }" +
+    " sendMessage() {} updateModelContext() {} openLink() {} downloadFile() {}" +
+    " async callServerTool() { return { content: [] }; }" +
+    " } }; /*__SHIM: real @modelcontextprotocol/ext-apps not installed*/"
+  );
+}
+
+const real = loadRealBundle();
+const bundle = real ?? shimBundle();
+if (!real) {
+  console.warn(
+    "build:widgets — could not resolve the real @modelcontextprotocol/ext-apps bundle;\n" +
+      "using a minimal shim. Run `npm install` and rebuild to get the real runtime."
+  );
+}
+
+mkdirSync(outDir, { recursive: true });
+// A directory index so `src/widgets/*.ts` are picked up cleanly.
+const templates = readdirSync(templateDir).filter((f) => f.endsWith(".html")).sort();
+if (templates.length === 0) {
+  console.error("build:widgets — no .html templates found in widgets/ — nothing to build.");
+  process.exit(1);
+}
+
+for (const file of templates) {
+  const html = readFileSync(join(templateDir, file), "utf-8");
+  if (!html.includes(PLACEHOLDER)) {
+    console.error(`build:widgets — ${file} is missing the ${PLACEHOLDER} marker; skipping.`);
+    process.exit(1);
+  }
+  const page = html.replace(PLACEHOLDER, () => bundle);
+  const modName = file.replace(/\.html$/, "");
+  // JSON.stringify produces a double-quoted, fully-escaped string literal.
+  const moduleSource =
+    `// GENERATED by scripts/build-widgets.mjs from widgets/${file} — do not edit by hand.\n` +
+    `// Rebuild with: npm run build:widgets\n` +
+    `export default ${JSON.stringify(page)};\n`;
+  writeFileSync(join(outDir, `${modName}.ts`), moduleSource);
+  console.log(`build:widgets — widgets/${file} -> src/widgets/${modName}.ts (${page.length} bytes of HTML)`);
+}
+console.log(`\nBuild complete: ${templates.length} self-contained widget module(s) in src/widgets/.`);

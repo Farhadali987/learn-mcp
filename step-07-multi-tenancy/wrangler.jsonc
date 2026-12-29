@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "learn-mcp-step-07",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-13",
+  "d1_databases": [
+    {
+      "binding": "AUTH_DB",
+      "database_id": "06850c30-3fcd-4542-9693-a2f8ad79efbd",
+      "database_name": "auth_db"
+    }
+  ],
+  // Per-company settings cache (tenantKey(ctx, "settings") keys), plus
+  // company-wide state later steps add. Keys ALWAYS start with the company.
+  "kv_namespaces": [
+    { "binding": "COMPANY", "id": "PASTE-KV-ID" }
+  ],
+  // The tenant router (src/neon.ts) picks one of these per request, based on
+  // the tier resolved from the verified token — no tool knows which tier it is.
+  //
+  // HYPERDRIVE: shared branch — the step-06-style pool, with forced
+  // row-level security. Every shared-tier company's queries run through
+  // this pool inside a transaction that sets app.tenant_id (lesson 19.9).
+  // HYPERDRIVE_DEDICATED: a second Hyperdrive config, pointing at ONE
+  // dedicated Neon database for the enterprise tier (TENANCY.md: the large
+  // retailer that requires its own database and its own sign-in). Its
+  // `localConnectionString` is the dev copy of that dedicated database.
+  // Both configs are created with query caching OFF (hyperdrive.json and
+  // hyperdrive-dedicated.json, `cf hyperdrive create` — you run it, it
+  // holds the password).
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "PASTE-SHARED-HYPERDRIVE-ID",
+      "localConnectionString": "postgresql://step07_connector:PASSWORD@YOUR-DEV-HOST.on.neon.tech/step07?sslmode=require"
+    },
+    {
+      "binding": "HYPERDRIVE_DEDICATED",
+      "id": "PASTE-DEDICATED-HYPERDRIVE-ID",
+      "localConnectionString": "postgresql://step07_connector:PASSWORD@YOUR-DEDICATED-DEV-HOST.on.neon.tech/step07_dedicated?sslmode=require"
+    }
+  ]
+}
